@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RestaurantReservation.Api.Data;
+using Microsoft.AspNetCore.Identity;
+using RestaurantReservation.Api.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,6 +11,7 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();

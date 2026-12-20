@@ -9,5 +9,12 @@ namespace RestaurantReservation.Api.Data
         {
         }
         public DbSet<User> Users { get; set; }
+
+        protected override void OnModelCreating(ModelBuilder modelbuilder)
+        {
+            base.OnModelCreating(modelbuilder);
+
+            modelbuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
+        }
     }
 }
