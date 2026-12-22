@@ -1,9 +1,12 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using RestaurantReservation.Api.Models;
 using RestaurantReservation.Api.Data;
-using Microsoft.AspNetCore.Identity;
 using RestaurantReservation.Api.DTOs;
+using RestaurantReservation.Api.Models;
+using System.Security.Claims;
 
 [Route("api/[controller]")]
 [ApiController]
@@ -48,6 +51,60 @@ public class AuthController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, new
         {
             message = "Sikeres regisztráció!"
+        });
+    }
+
+    [HttpPost("login")]
+    public async Task<IActionResult> Login(LoginRequest request)
+    {
+        var email = request.Email.Trim().ToLowerInvariant();
+
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == email);
+
+        if(user == null)
+        {
+            return Unauthorized(new
+            {
+                message = "Hibás email-cím vagy jelszó!"
+            });
+        }
+
+        var verification = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
+
+        if (verification == PasswordVerificationResult.Failed)
+        {
+            return Unauthorized(new
+            {
+                message = "Hibás email-cím vagy jelszó!"
+            });
+        }
+
+        if(verification == PasswordVerificationResult.SuccessRehashNeeded)
+        {
+            user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
+            await _context.SaveChangesAsync();
+        }
+
+        var claims = new List<Claim>
+        {
+            new (ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new (ClaimTypes.Name, user.Username),
+            new (ClaimTypes.Email, user.Email)
+        };
+
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+
+        var principal = new ClaimsPrincipal(identity);
+
+        await HttpContext.SignInAsync(
+        CookieAuthenticationDefaults.AuthenticationScheme,
+        principal);
+
+        return Ok(new
+        {
+            user.Id,
+            user.Username,
+            user.Email
         });
     }
 }
